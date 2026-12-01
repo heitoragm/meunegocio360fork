@@ -7,37 +7,36 @@ import Row from 'react-bootstrap/Row'
 import Spinner from 'react-bootstrap/Spinner'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
-import { TIPO_PESSOA, formatarDocumento } from '../../../shared/lib/documento'
-import { aplicarErrosDeCampo } from '../../../shared/lib/mensagens'
-import { formatarTelefone } from '../../../shared/lib/telefone'
-import { DocumentoInput } from '../../../shared/ui/DocumentoInput'
-import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
+import { TIPO_PESSOA, formatarDocumento } from '../../lib/documento'
 import {
   ERRO,
-  MENSAGEM_CONFLITO_DE_VERSAO,
-  MENSAGEM_DOCUMENTO_DUPLICADO,
   MENSAGEM_EMPRESA_INATIVA,
   MENSAGEM_FALHA,
-  classificarErro,
-} from '../mensagensDeErro'
+  classificarErroDeCadastro,
+} from '../../lib/errosDeCadastro'
+import { aplicarErrosDeCampo } from '../../lib/mensagens'
 import {
-  CAMPOS_DO_CLIENTE,
+  CAMPOS_DE_PESSOA,
   ROTULO_TIPO_PESSOA,
-  VALORES_VAZIOS,
-  clienteSchema,
+  VALORES_VAZIOS_DE_PESSOA,
   documentoIncompativel,
-} from '../schemas'
+  pessoaSchema,
+} from '../../lib/pessoa'
+import { formatarTelefone } from '../../lib/telefone'
+import { DocumentoInput } from '../DocumentoInput'
+import { ErrorAlert } from '../ErrorAlert'
 
 const AVISO_DOCUMENTO_APAGADO =
   'O documento foi apagado porque não corresponde ao tipo de pessoa escolhido. Informe-o novamente.'
 
 /**
- * Formulário do cliente, usado no cadastro e na edição (RF-FE-003). React Hook Form + Zod com a
- * marcação do Bootstrap (RNF-FE-20); documento e telefone com máscara na tela e só dígitos no
- * envio (RNF-FE-28). Os erros da API são tratados pelo `code` (RNF-FE-14, RNF-FE-29), sem perder
- * o que foi digitado.
+ * Formulário de pessoa física ou jurídica (clientes, RF-FE-003; fornecedores, RF-FE-004), usado no
+ * cadastro e na edição. React Hook Form + Zod com a marcação do Bootstrap (RNF-FE-20); documento e
+ * telefone com máscara na tela e só dígitos no envio (RNF-FE-28). Os erros da API são tratados
+ * pelo `code` do recurso (RNF-FE-14, RNF-FE-29), sem perder o que foi digitado.
  */
-export function ClienteForm({
+export function PessoaForm({
+  recurso,
   valoresIniciais,
   textoEnviar,
   aoEnviar,
@@ -58,13 +57,14 @@ export function ClienteForm({
     trigger,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm({
-    resolver: zodResolver(clienteSchema),
-    defaultValues: valoresIniciais ?? VALORES_VAZIOS,
+    resolver: zodResolver(pessoaSchema),
+    defaultValues: valoresIniciais ?? VALORES_VAZIOS_DE_PESSOA,
     mode: 'onSubmit',
     reValidateMode: 'onChange',
     shouldFocusError: true,
   })
   const tipoPessoa = useWatch({ control, name: 'tipoPessoa' })
+  const prefixo = recurso.prefixoId
 
   // Ao trocar o tipo, o documento é remascarado e revalidado; se o tamanho não couber, é apagado
   // com aviso anunciado (RF-FE-003, "Formulário").
@@ -84,9 +84,9 @@ export function ClienteForm({
   }
 
   const tratarErro = (falha) => {
-    switch (classificarErro(falha)) {
+    switch (classificarErroDeCadastro(falha, recurso.codigos)) {
       case ERRO.VALIDACAO: {
-        const marcados = aplicarErrosDeCampo(falha.errors, CAMPOS_DO_CLIENTE, setError)
+        const marcados = aplicarErrosDeCampo(falha.errors, CAMPOS_DE_PESSOA, setError)
         if (marcados.length > 0) {
           setFocus(marcados[0])
           return
@@ -95,11 +95,11 @@ export function ClienteForm({
         return
       }
       case ERRO.DOCUMENTO_DUPLICADO:
-        setError('documento', { type: 'server', message: MENSAGEM_DOCUMENTO_DUPLICADO })
+        setError('documento', { type: 'server', message: recurso.textos.documentoDuplicado })
         setFocus('documento')
         return
       case ERRO.CONFLITO:
-        setErro({ mensagem: MENSAGEM_CONFLITO_DE_VERSAO, recarregar: true })
+        setErro({ mensagem: recurso.textos.conflito, recarregar: true })
         return
       case ERRO.EMPRESA_INATIVA:
         setErro({ mensagem: MENSAGEM_EMPRESA_INATIVA, linkEmpresa: true })
@@ -150,24 +150,24 @@ export function ClienteForm({
             <Form.Check
               key={tipo}
               type="radio"
-              id={`cliente-tipoPessoa-${tipo}`}
+              id={`${prefixo}-tipoPessoa-${tipo}`}
               label={ROTULO_TIPO_PESSOA[tipo]}
               value={tipo}
               isInvalid={Boolean(erroTipo)}
-              aria-describedby={erroTipo ? 'cliente-tipoPessoa-erro' : undefined}
+              aria-describedby={erroTipo ? `${prefixo}-tipoPessoa-erro` : undefined}
               className="mn-opcao"
               {...register('tipoPessoa', { onChange: aoTrocarTipo })}
             />
           ))}
         </div>
         {erroTipo && (
-          <div className="invalid-feedback d-block" id="cliente-tipoPessoa-erro">
+          <div className="invalid-feedback d-block" id={`${prefixo}-tipoPessoa-erro`}>
             {erroTipo.message}
           </div>
         )}
       </fieldset>
 
-      <Campo id="nome" rotulo="Nome ou razão social" erro={errors.nome}>
+      <Campo prefixo={prefixo} id="nome" rotulo="Nome ou razão social" erro={errors.nome}>
         {(props) => (
           <Form.Control type="text" autoComplete="name" {...props} {...register('nome')} />
         )}
@@ -176,6 +176,7 @@ export function ClienteForm({
       <Row>
         <Col md={6}>
           <Campo
+            prefixo={prefixo}
             id="documento"
             rotulo="CPF ou CNPJ"
             erro={errors.documento}
@@ -200,7 +201,12 @@ export function ClienteForm({
           </div>
         </Col>
         <Col md={6}>
-          <Campo id="telefone" rotulo="Telefone (opcional)" erro={errors.telefone}>
+          <Campo
+            prefixo={prefixo}
+            id="telefone"
+            rotulo="Telefone (opcional)"
+            erro={errors.telefone}
+          >
             {(props) => (
               <Controller
                 name="telefone"
@@ -221,7 +227,7 @@ export function ClienteForm({
         </Col>
       </Row>
 
-      <Campo id="email" rotulo="E-mail (opcional)" erro={errors.email}>
+      <Campo prefixo={prefixo} id="email" rotulo="E-mail (opcional)" erro={errors.email}>
         {(props) => (
           <Form.Control type="email" autoComplete="email" {...props} {...register('email')} />
         )}
@@ -243,8 +249,8 @@ export function ClienteForm({
 }
 
 /** Rótulo visível, mensagem de erro ligada por aria-describedby e aria-invalid (RNF-FE-21). */
-function Campo({ id, rotulo, erro, ajuda, children }) {
-  const idControle = `cliente-${id}`
+function Campo({ prefixo, id, rotulo, erro, ajuda, children }) {
+  const idControle = `${prefixo}-${id}`
   const idErro = `${idControle}-erro`
   const idAjuda = `${idControle}-ajuda`
   const descricao = [ajuda && idAjuda, erro && idErro].filter(Boolean).join(' ') || undefined

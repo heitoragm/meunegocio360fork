@@ -8,4 +8,9 @@ export const ITENS_DO_MENU = Object.freeze([
   { rota: '/', rotulo: 'Início', perfis: TODOS_OS_PERFIS, exato: true },
   { rota: '/empresa', rotulo: 'Empresa', perfis: TODOS_OS_PERFIS },
   { rota: '/clientes', rotulo: 'Clientes', perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL] },
+  {
+    rota: '/fornecedores',
+    rotulo: 'Fornecedores',
+    perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO],
+  },
 ])

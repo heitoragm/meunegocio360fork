@@ -13,18 +13,16 @@ import {
   EditarClientePage,
   NovoClientePage,
 } from '../features/clientes'
+import {
+  EditarFornecedorPage,
+  FornecedorSelectDevPage,
+  FornecedoresPage,
+  NovoFornecedorPage,
+} from '../features/fornecedores'
 import { InicioPage } from '../features/inicio'
 import { AppLayout } from './AppLayout'
 import { NaoEncontradaPage } from './pages'
 import { RootLayout } from './RootLayout'
-
-/**
- * Rotas de apoio que só existem em desenvolvimento (RF-FE-003): no build de produção a condição é
- * falsa e a página nem entra no pacote.
- */
-const ROTAS_DE_DESENVOLVIMENTO = import.meta.env.DEV
-  ? [{ path: '/dev/cliente-select', element: <ClienteSelectDevPage /> }]
-  : []
 
 /**
  * Sessão (RequireAuth) → empresa (EmpresaProvider) → layout (AppLayout) → guardas de perfil e de
@@ -64,7 +62,30 @@ export const router = createBrowserRouter([
                           { path: '/clientes', element: <ClientesPage /> },
                           { path: '/clientes/novo', element: <NovoClientePage /> },
                           { path: '/clientes/:id', element: <EditarClientePage /> },
-                          ...ROTAS_DE_DESENVOLVIMENTO,
+                          // Rotas /dev/* de apoio aos seletores: só em desenvolvimento; no build
+                          // de produção a condição é falsa e a página nem entra no pacote.
+                          ...(import.meta.env.DEV
+                            ? [{ path: '/dev/cliente-select', element: <ClienteSelectDevPage /> }]
+                            : []),
+                        ],
+                      },
+                      {
+                        // Perfis invertidos em relação a clientes (RF-FE-004).
+                        element: (
+                          <RequireRole perfis={[PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO]} />
+                        ),
+                        children: [
+                          { path: '/fornecedores', element: <FornecedoresPage /> },
+                          { path: '/fornecedores/novo', element: <NovoFornecedorPage /> },
+                          { path: '/fornecedores/:id', element: <EditarFornecedorPage /> },
+                          ...(import.meta.env.DEV
+                            ? [
+                                {
+                                  path: '/dev/fornecedor-select',
+                                  element: <FornecedorSelectDevPage />,
+                                },
+                              ]
+                            : []),
                         ],
                       },
                     ],
