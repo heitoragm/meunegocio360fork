@@ -1,7 +1,10 @@
 import { z } from 'zod'
-import { somenteDigitos } from '../../shared/lib/digitos'
-import { TAMANHO_DO_DOCUMENTO, TIPO_PESSOA, documentoValido } from '../../shared/lib/documento'
-import { telefoneValido } from '../../shared/lib/telefone'
+import { somenteDigitos } from './digitos'
+import { TAMANHO_DO_DOCUMENTO, TIPO_PESSOA, documentoValido, formatarDocumento } from './documento'
+import { formatarTelefone, telefoneValido } from './telefone'
+
+// Cadastro de pessoa física ou jurídica com contato (clientes, RF-FE-003; fornecedores,
+// RF-FE-004). Os dois cadastros têm os mesmos campos, regras e mensagens, então o schema é único.
 
 const MENSAGEM_NOME = 'Informe o nome.'
 const MENSAGEM_EMAIL = 'Informe um e-mail válido.'
@@ -12,7 +15,7 @@ export const ROTULO_TIPO_PESSOA = Object.freeze({
   [TIPO_PESSOA.JURIDICA]: 'Pessoa jurídica',
 })
 
-/** Documento conforme o tipo (RN-02 do RF-BE-003): "CPF inválido." ou "CNPJ inválido.". */
+/** Documento conforme o tipo (RN-02 do RF-BE-003/004): "CPF inválido." ou "CNPJ inválido.". */
 export function mensagemDoDocumento(tipo, documento) {
   const digitos = somenteDigitos(documento)
   if (digitos === '') return 'Informe o documento.'
@@ -26,10 +29,10 @@ export function documentoIncompativel(tipo, documento) {
 }
 
 /**
- * Formulário do cliente, espelhando o backend (RF-FE-003, RNF-FE-20). Na saída, documento e
- * telefone vão só com dígitos e os opcionais vazios como null (RNF-FE-28).
+ * Formulário de pessoa, espelhando o backend (RNF-FE-20). Na saída, documento e telefone vão só
+ * com dígitos e os opcionais vazios como null (RNF-FE-28).
  */
-export const clienteSchema = z
+export const pessoaSchema = z
   .object({
     tipoPessoa: z.enum(Object.values(TIPO_PESSOA), 'Selecione o tipo de pessoa.'),
     nome: z.string().trim().min(1, MENSAGEM_NOME).min(2, MENSAGEM_NOME).max(150, MENSAGEM_NOME),
@@ -65,12 +68,23 @@ export const clienteSchema = z
   }))
 
 /** Campos do formulário, na ordem da tela (usada para ligar errors[] do servidor). */
-export const CAMPOS_DO_CLIENTE = ['tipoPessoa', 'nome', 'documento', 'email', 'telefone']
+export const CAMPOS_DE_PESSOA = ['tipoPessoa', 'nome', 'documento', 'email', 'telefone']
 
-export const VALORES_VAZIOS = Object.freeze({
+export const VALORES_VAZIOS_DE_PESSOA = Object.freeze({
   tipoPessoa: '',
   nome: '',
   documento: '',
   email: '',
   telefone: '',
 })
+
+/** Registro da API → valores do formulário, já com as máscaras. */
+export function valoresDoFormularioDePessoa(registro) {
+  return {
+    tipoPessoa: registro.tipoPessoa,
+    nome: registro.nome,
+    documento: formatarDocumento(registro.tipoPessoa, registro.documento),
+    email: registro.email ?? '',
+    telefone: formatarTelefone(registro.telefone),
+  }
+}

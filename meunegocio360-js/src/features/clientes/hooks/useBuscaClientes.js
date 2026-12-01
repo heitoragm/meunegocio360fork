@@ -1,26 +1,12 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { listarClientes } from '../api/clientesApi'
+import { useBuscaDeCadastro } from '../../../shared/hooks/useCadastro'
+import { RECURSO_CLIENTES } from '../recurso'
 
-export const CHAVE_CLIENTES = ['clientes']
-
-export const SITUACAO = Object.freeze({ ATIVO: 'ATIVO', INATIVO: 'INATIVO', TODOS: 'TODOS' })
+export { SITUACAO } from '../../../shared/hooks/useCadastro'
 
 /**
- * Busca de clientes por nome ou documento, paginada no servidor (RF-FE-003). É a MESMA busca da
- * lista e do ClienteSelect, para que se comporte igual em todas as telas. O termo já chega com
- * debounce; o `signal` cancela a requisição anterior, então um resultado atrasado nunca
- * sobrescreve o mais novo.
+ * Busca de clientes por nome ou documento, paginada no servidor (RF-FE-003). É a mesma busca da
+ * lista e do ClienteSelect; telas futuras a obtêm pela API pública da feature.
  */
-export function useBuscaClientes(
-  { q = '', situacao = SITUACAO.ATIVO, page = 0, size = 20 },
-  { enabled = true } = {},
-) {
-  const termo = q.trim()
-  return useQuery({
-    queryKey: [...CHAVE_CLIENTES, 'lista', { q: termo, situacao, page, size }],
-    queryFn: ({ signal }) => listarClientes({ q: termo, situacao, page, size, signal }),
-    placeholderData: keepPreviousData,
-    enabled,
-    retry: false,
-  })
+export function useBuscaClientes(params, opcoes) {
+  return useBuscaDeCadastro(RECURSO_CLIENTES, params, opcoes)
 }
