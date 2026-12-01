@@ -5,12 +5,13 @@ import Row from 'react-bootstrap/Row'
 import { useDebounce } from '../hooks/useDebounce'
 
 /**
- * Barra de uma listagem (RF-FE-003, RNF-FE-27): campo de busca com debounce de 400 ms, um filtro de
- * seleção e o espaço da ação principal (`children`). A URL é a fonte da verdade: o texto digitado
+ * Barra de uma listagem (RF-FE-003, RNF-FE-27): campo de busca com debounce de 400 ms, filtros de
+ * seleção (`filtros`: `{ nome, rotulo, valor, opcoes, aoAlterar }`) e o espaço das ações
+ * (`children`). A URL é a fonte da verdade: o texto digitado
  * só vai para ela quando a digitação para, e volta a ela quando a URL muda por fora (ex.: "Limpar
  * filtros" ou voltar no navegador).
  */
-export function ListToolbar({ rotuloBusca, busca, aoBuscar, filtro, children }) {
+export function ListToolbar({ rotuloBusca, busca, aoBuscar, filtros = [], children }) {
   const id = useId()
   const [texto, setTexto] = useState(busca)
   const [buscaVista, setBuscaVista] = useState(busca)
@@ -47,9 +48,15 @@ export function ListToolbar({ rotuloBusca, busca, aoBuscar, filtro, children }) 
             />
           </Form.Group>
         </Col>
-        {filtro && (
-          <Col xs={12} sm={6} md={3}>
-            <Form.Group controlId={`${id}-filtro`}>
+        {filtros.map((filtro) => (
+          <Col
+            key={filtro.nome}
+            xs={12}
+            sm={6}
+            md={filtros.length > 1 ? 4 : 3}
+            lg={filtros.length > 1 ? 2 : 3}
+          >
+            <Form.Group controlId={`${id}-${filtro.nome}`}>
               <Form.Label>{filtro.rotulo}</Form.Label>
               <Form.Select value={filtro.valor} onChange={(e) => filtro.aoAlterar(e.target.value)}>
                 {filtro.opcoes.map((opcao) => (
@@ -60,9 +67,14 @@ export function ListToolbar({ rotuloBusca, busca, aoBuscar, filtro, children }) 
               </Form.Select>
             </Form.Group>
           </Col>
-        )}
+        ))}
         {children && (
-          <Col xs={12} sm={6} md="auto" className="d-grid">
+          <Col
+            xs={12}
+            sm={filtros.length > 1 ? 12 : 6}
+            md="auto"
+            className="d-grid d-sm-flex gap-2"
+          >
             {children}
           </Col>
         )}

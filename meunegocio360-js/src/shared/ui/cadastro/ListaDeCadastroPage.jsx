@@ -22,6 +22,7 @@ import { TabelaDePessoas } from './TabelaDePessoas'
 
 const TAMANHO_DA_PAGINA = 20
 const FILTROS_PADRAO = Object.freeze({ q: '', situacao: SITUACAO.ATIVO })
+const SEM_FILTROS_EXTRAS = Object.freeze([])
 const OPCOES_DE_SITUACAO = [
   { valor: SITUACAO.ATIVO, rotulo: 'Ativos' },
   { valor: SITUACAO.INATIVO, rotulo: 'Inativos' },
@@ -29,22 +30,45 @@ const OPCOES_DE_SITUACAO = [
 ]
 
 /**
- * Lista de um cadastro de pessoas (clientes, RF-FE-003; fornecedores, RF-FE-004): busca por nome
- * ou documento, filtro de situação e paginação no servidor, tudo na URL (RNF-FE-27), com os
+ * Lista de um cadastro (clientes, RF-FE-003; fornecedores, RF-FE-004; itens e categorias do
+ * catálogo, RF-FE-005): busca, filtros e paginação no servidor, tudo na URL (RNF-FE-27), com os
  * estados de carregamento, vazio, erro e sucesso (RNF-062). Textos, códigos e API vêm do `recurso`.
+ *
+ * Propriedades opcionais para cadastros com outra forma (os padrões são os de pessoas):
+ * - `filtrosPadrao`: constante do módulo com o padrão de cada filtro da URL (inclui `q` e
+ *   `situacao`); `filtrosExtras`: `[{ nome, rotulo, opcoes, carregando? }]`, exibidos antes de
+ *   Situação. Um valor da URL fora das opções vale como o padrão.
+ * - `Tabela`: componente da tabela dos registros (padrão: TabelaDePessoas), que recebe também
+ *   `propsDaTabela` (ex.: `aoRenomear` das categorias).
+ * - `renderAcao({ anunciar })`: a ação principal, na barra e na lista vazia (padrão: link "Novo …");
+ *   `acoesSecundarias`: outros links da barra.
+ * - `renderExtras({ anunciar })`: conteúdo adicional, como um modal próprio do cadastro.
  */
-export function ListaDeCadastroPage({ recurso }) {
+export function ListaDeCadastroPage({
+  recurso,
+  filtrosPadrao = FILTROS_PADRAO,
+  filtrosExtras = SEM_FILTROS_EXTRAS,
+  Tabela = TabelaDePessoas,
+  propsDaTabela,
+  renderAcao,
+  acoesSecundarias,
+  renderExtras,
+}) {
   const { textos, rota } = recurso
   const location = useLocation()
   const { filtros, pagina, filtrando, definirFiltros, definirPagina, limpar } =
-    useUrlFilters(FILTROS_PADRAO)
+    useUrlFilters(filtrosPadrao)
   const situacaoValida = OPCOES_DE_SITUACAO.some((o) => o.valor === filtros.situacao)
   const situacao = situacaoValida ? filtros.situacao : SITUACAO.ATIVO
+  const valoresExtras = Object.fromEntries(
+    filtrosExtras.map((filtro) => [filtro.nome, valorDoFiltro(filtro, filtros, filtrosPadrao)]),
+  )
   const busca = useBuscaDeCadastro(recurso, {
     q: filtros.q,
     situacao,
     page: pagina,
     size: TAMANHO_DA_PAGINA,
+    ...valoresExtras,
   })
   const alterarSituacao = useAlterarSituacaoDoRegistro(recurso)
   const atualizarLista = useAtualizarListaDoCadastro(recurso)
@@ -68,7 +92,7 @@ export function ListaDeCadastroPage({ recurso }) {
 
   const aoBuscar = useCallback((q) => definirFiltros({ q }, { substituir: true }), [definirFiltros])
 
-  const anunciar = ({ mensagem, sucesso }) => {
+  const anunciar = ({ mensagem, sucesso = true }) => {
     setErroDaAcao(sucesso ? null : mensagem)
     setAviso(sucesso ? mensagem : null)
   }
@@ -113,6 +137,14 @@ export function ListaDeCadastroPage({ recurso }) {
     }
   }
 
+  const acaoPrincipal = renderAcao ? (
+    renderAcao({ anunciar })
+  ) : (
+    <Link to={`${rota}/novo`} className="btn btn-primary">
+      {textos.novo}
+    </Link>
+  )
+
   const resultado = busca.data
   const registros = resultado?.content ?? []
   // A página pedida pode não existir mais (ex.: após excluir o último registro dela).
@@ -133,16 +165,25 @@ export function ListaDeCadastroPage({ recurso }) {
         rotuloBusca={textos.rotuloBusca}
         busca={filtros.q}
         aoBuscar={aoBuscar}
-        filtro={{
-          rotulo: 'Situação',
-          valor: situacao,
-          opcoes: OPCOES_DE_SITUACAO,
-          aoAlterar: (valor) => definirFiltros({ situacao: valor }),
-        }}
+        filtros={[
+          ...filtrosExtras.map((filtro) => ({
+            nome: filtro.nome,
+            rotulo: filtro.rotulo,
+            valor: valoresExtras[filtro.nome],
+            opcoes: filtro.opcoes,
+            aoAlterar: (valor) => definirFiltros({ [filtro.nome]: valor }),
+          })),
+          {
+            nome: 'situacao',
+            rotulo: 'Situação',
+            valor: situacao,
+            opcoes: OPCOES_DE_SITUACAO,
+            aoAlterar: (valor) => definirFiltros({ situacao: valor }),
+          },
+        ]}
       >
-        <Link to={`${rota}/novo`} className="btn btn-primary">
-          {textos.novo}
-        </Link>
+        {acaoPrincipal}
+        {acoesSecundarias}
       </ListToolbar>
 
       <div aria-busy={busca.isFetching}>
@@ -167,13 +208,16 @@ export function ListaDeCadastroPage({ recurso }) {
             </Button>
           </Alert>
         ) : registros.length === 0 ? (
-          <ListaVazia recurso={recurso} filtrando={filtrando} aoLimpar={limpar} />
+          <ListaVazia recurso={recurso} filtrando={filtrando} aoLimpar={limpar}>
+            {acaoPrincipal}
+          </ListaVazia>
         ) : (
           <>
             <p className="visually-hidden" role="status">
               {textos.encontrados(resultado.totalElements)}
             </p>
-            <TabelaDePessoas
+            <Tabela
+              {...propsDaTabela}
               recurso={recurso}
               registros={registros}
               ocupado={alterarSituacao.isPending}
@@ -222,12 +266,24 @@ export function ListaDeCadastroPage({ recurso }) {
         aoFechado={aoFecharModal}
         aoConcluir={concluirExclusao}
       />
+
+      {renderExtras?.({ anunciar })}
     </Container>
   )
 }
 
+/** Valor de um filtro extra lido da URL; fora das opções conhecidas, vale o padrão. */
+function valorDoFiltro(filtro, filtros, padroes) {
+  const valor = filtros[filtro.nome]
+  // Enquanto as opções carregam (ex.: categorias), o valor da URL é mantido.
+  if (filtro.carregando || filtro.opcoes.some((opcao) => opcao.valor === valor)) {
+    return valor
+  }
+  return padroes[filtro.nome]
+}
+
 /** Vazio sem filtro convida a cadastrar; vazio com filtro oferece limpar (RF-FE-003, RNF-062). */
-function ListaVazia({ recurso, filtrando, aoLimpar }) {
+function ListaVazia({ recurso, filtrando, aoLimpar, children }) {
   if (filtrando) {
     return (
       <div role="status" className="py-4">
@@ -241,9 +297,7 @@ function ListaVazia({ recurso, filtrando, aoLimpar }) {
   return (
     <div role="status" className="py-4">
       <p>{recurso.textos.vazio}</p>
-      <Link to={`${recurso.rota}/novo`} className="btn btn-primary">
-        {recurso.textos.novo}
-      </Link>
+      {children}
     </div>
   )
 }

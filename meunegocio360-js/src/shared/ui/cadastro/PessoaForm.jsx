@@ -25,6 +25,7 @@ import {
 import { formatarTelefone } from '../../lib/telefone'
 import { DocumentoInput } from '../DocumentoInput'
 import { ErrorAlert } from '../ErrorAlert'
+import { Campo } from './Campo'
 
 const AVISO_DOCUMENTO_APAGADO =
   'O documento foi apagado porque não corresponde ao tipo de pessoa escolhido. Informe-o novamente.'
@@ -245,27 +246,5 @@ export function PessoaForm({
         </Button>
       </div>
     </Form>
-  )
-}
-
-/** Rótulo visível, mensagem de erro ligada por aria-describedby e aria-invalid (RNF-FE-21). */
-function Campo({ prefixo, id, rotulo, erro, ajuda, children }) {
-  const idControle = `${prefixo}-${id}`
-  const idErro = `${idControle}-erro`
-  const idAjuda = `${idControle}-ajuda`
-  const descricao = [ajuda && idAjuda, erro && idErro].filter(Boolean).join(' ') || undefined
-  return (
-    <Form.Group className="mb-3" controlId={idControle}>
-      <Form.Label>{rotulo}</Form.Label>
-      {children({
-        isInvalid: Boolean(erro),
-        'aria-invalid': Boolean(erro),
-        'aria-describedby': descricao,
-      })}
-      {ajuda && <Form.Text id={idAjuda}>{ajuda}</Form.Text>}
-      <Form.Control.Feedback type="invalid" id={idErro}>
-        {erro?.message}
-      </Form.Control.Feedback>
-    </Form.Group>
   )
 }

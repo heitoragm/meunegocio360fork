@@ -12,11 +12,16 @@ import { StatusBadge } from '../StatusBadge'
 import { PessoaForm } from './PessoaForm'
 
 /**
- * Edição de um registro de pessoa (rotas /clientes/:id, /fornecedores/:id). Carrega pelo id; o
+ * Edição de um registro (rotas /clientes/:id, /fornecedores/:id, /catalogo/:id). Carrega pelo id; o
  * código `naoEncontrado` do recurso mostra "… não encontrado". O PUT leva a `versao` lida e, em
- * conflito, "Recarregar dados" busca a versão atual (RNF-FE-29).
+ * conflito, "Recarregar dados" busca a versão atual (RNF-FE-29). `Formulario` e
+ * `valoresDoFormulario` são os do recurso (padrão: pessoa).
  */
-export function EdicaoDeRegistroPage({ recurso }) {
+export function EdicaoDeRegistroPage({
+  recurso,
+  Formulario = PessoaForm,
+  valoresDoFormulario = valoresDoFormularioDePessoa,
+}) {
   const { textos, rota } = recurso
   const { id } = useParams()
   const navigate = useNavigate()
@@ -69,11 +74,12 @@ export function EdicaoDeRegistroPage({ recurso }) {
       </p>
       <Card className="mt-3">
         <Card.Body className="p-4">
-          <PessoaForm
+          <Formulario
             // Nova versão do servidor (após "Recarregar dados") recria o formulário com ela.
             key={registro.versao}
             recurso={recurso}
-            valoresIniciais={valoresDoFormularioDePessoa(registro)}
+            registro={registro}
+            valoresIniciais={valoresDoFormulario(registro)}
             textoEnviar="Salvar alterações"
             aoEnviar={salvar}
             aoCancelar={() => navigate(rota)}
