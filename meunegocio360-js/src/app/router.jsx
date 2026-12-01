@@ -19,6 +19,13 @@ import {
   FornecedoresPage,
   NovoFornecedorPage,
 } from '../features/fornecedores'
+import {
+  CatalogoPage,
+  CategoriasPage,
+  EditarItemPage,
+  ItemSelectDevPage,
+  NovoItemPage,
+} from '../features/catalogo'
 import { InicioPage } from '../features/inicio'
 import { AppLayout } from './AppLayout'
 import { NaoEncontradaPage } from './pages'
@@ -62,10 +69,18 @@ export const router = createBrowserRouter([
                           { path: '/clientes', element: <ClientesPage /> },
                           { path: '/clientes/novo', element: <NovoClientePage /> },
                           { path: '/clientes/:id', element: <EditarClientePage /> },
+                          // Catálogo de produtos e serviços (RF-FE-005), mesmos perfis.
+                          { path: '/catalogo', element: <CatalogoPage /> },
+                          { path: '/catalogo/novo', element: <NovoItemPage /> },
+                          { path: '/catalogo/categorias', element: <CategoriasPage /> },
+                          { path: '/catalogo/:id', element: <EditarItemPage /> },
                           // Rotas /dev/* de apoio aos seletores: só em desenvolvimento; no build
                           // de produção a condição é falsa e a página nem entra no pacote.
                           ...(import.meta.env.DEV
-                            ? [{ path: '/dev/cliente-select', element: <ClienteSelectDevPage /> }]
+                            ? [
+                                { path: '/dev/cliente-select', element: <ClienteSelectDevPage /> },
+                                { path: '/dev/item-select', element: <ItemSelectDevPage /> },
+                              ]
                             : []),
                         ],
                       },

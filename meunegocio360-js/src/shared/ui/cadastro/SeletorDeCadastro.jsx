@@ -16,10 +16,13 @@ const TAMANHO_DA_SUGESTAO = 10
  * reutilizam o seletor exposto por cada feature, nunca recriam a busca.
  *
  * Teclado: setas navegam, Enter seleciona, Esc fecha e Tab sai do campo.
- * `onChange` recebe `{ id, nome, documento }`, ou `null` quando o texto é alterado.
+ * `onChange` recebe o resumo do registro (padrão `{ id, nome, documento }`; o recurso pode definir
+ * `seletor.resumir`), ou `null` quando o texto é alterado. `filtros` são repassados à API (ex.:
+ * `{ tipo: 'PRODUTO' }` no ItemCatalogoSelect, RF-FE-005); a busca é sempre de ATIVOS.
  */
 export function SeletorDeCadastro({
   recurso,
+  filtros,
   value,
   onChange,
   label = recurso.textos.rotuloSeletor,
@@ -38,6 +41,8 @@ export function SeletorDeCadastro({
   const [aberto, setAberto] = useState(false)
   const [ativo, setAtivo] = useState(-1)
   const termo = useDebounce(texto)
+  const resumir = recurso.seletor?.resumir ?? resumirPessoa
+  const descrever = recurso.seletor?.descrever ?? descreverPessoa
 
   // O valor mudou por fora (ex.: o formulário foi limpo): o campo acompanha.
   if (value !== valorVisto) {
@@ -48,7 +53,7 @@ export function SeletorDeCadastro({
   const termoValido = termo.trim().length >= MINIMO_DE_CARACTERES
   const busca = useBuscaDeCadastro(
     recurso,
-    { q: termo, situacao: SITUACAO.ATIVO, page: 0, size: TAMANHO_DA_SUGESTAO },
+    { ...filtros, q: termo, situacao: SITUACAO.ATIVO, page: 0, size: TAMANHO_DA_SUGESTAO },
     { enabled: aberto && termoValido && !disabled },
   )
   const digitando = texto !== termo
@@ -72,7 +77,7 @@ export function SeletorDeCadastro({
   }, [ativo, id])
 
   const selecionar = (registro) => {
-    const escolhido = { id: registro.id, nome: registro.nome, documento: registro.documento }
+    const escolhido = resumir(registro)
     onChange(escolhido)
     setValorVisto(escolhido)
     setTexto(registro.nome)
@@ -131,7 +136,7 @@ export function SeletorDeCadastro({
         type="text"
         role="combobox"
         autoComplete="off"
-        placeholder="Digite o nome ou o documento"
+        placeholder={recurso.textos.seletorPlaceholder}
         value={texto}
         onChange={aoDigitar}
         onKeyDown={aoTeclar}
@@ -170,9 +175,7 @@ export function SeletorDeCadastro({
             }}
           >
             <span className="d-block fw-semibold">{registro.nome}</span>
-            <span className="d-block small">
-              {formatarDocumento(registro.tipoPessoa, registro.documento)}
-            </span>
+            <span className="d-block small">{descrever(registro)}</span>
           </li>
         ))}
       </ul>
@@ -193,6 +196,14 @@ export function SeletorDeCadastro({
       )}
     </Form.Group>
   )
+}
+
+function resumirPessoa(registro) {
+  return { id: registro.id, nome: registro.nome, documento: registro.documento }
+}
+
+function descreverPessoa(registro) {
+  return formatarDocumento(registro.tipoPessoa, registro.documento)
 }
 
 function mensagemDeStatus({ textos, aberto, textoValido, digitando, busca, sugestoes }) {

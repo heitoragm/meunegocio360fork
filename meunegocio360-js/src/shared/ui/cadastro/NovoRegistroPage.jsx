@@ -6,8 +6,11 @@ import { useCadastrarRegistro } from '../../hooks/useCadastro'
 import { AcessoNegado } from '../AcessoNegado'
 import { PessoaForm } from './PessoaForm'
 
-/** Cadastro de um registro de pessoa (rotas /clientes/novo, /fornecedores/novo). */
-export function NovoRegistroPage({ recurso }) {
+/**
+ * Cadastro de um registro (rotas /clientes/novo, /fornecedores/novo, /catalogo/novo). `Formulario`
+ * é o formulário do recurso (padrão: PessoaForm).
+ */
+export function NovoRegistroPage({ recurso, Formulario = PessoaForm }) {
   const { textos, rota } = recurso
   const navigate = useNavigate()
   const cadastrar = useCadastrarRegistro(recurso)
@@ -28,7 +31,7 @@ export function NovoRegistroPage({ recurso }) {
       <h1>{textos.novo}</h1>
       <Card className="mt-3">
         <Card.Body className="p-4">
-          <PessoaForm
+          <Formulario
             recurso={recurso}
             textoEnviar={textos.cadastrar}
             aoEnviar={salvar}
