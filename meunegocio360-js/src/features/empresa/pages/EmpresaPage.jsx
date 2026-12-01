@@ -3,7 +3,7 @@ import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
 import Container from 'react-bootstrap/Container'
 import { useLocation } from 'react-router'
-import { PERFIS } from '../../../shared/lib/perfis'
+import { ACCESS_PROFILES } from '../../../shared/lib/accessProfiles'
 import { AvisoDeSucesso } from '../../../shared/ui/AvisoDeSucesso'
 import { ConfirmModal } from '../../../shared/ui/ConfirmModal'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
@@ -39,7 +39,7 @@ export default function EmpresaPage() {
   const [erroSituacao, setErroSituacao] = useState(null)
   const editarRef = useRef(null)
   const saiuDaEdicao = useRef(false)
-  const ehAdmin = usuario.perfil === PERFIS.ADMIN
+  const ehAdmin = usuario.perfil === ACCESS_PROFILES.ADMIN
 
   // Ao sair do modo de edição, o foco volta ao botão Editar (RNF-FE-23).
   useEffect(() => {

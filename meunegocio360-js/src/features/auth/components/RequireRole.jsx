@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router'
-import { podeAcessar } from '../../../shared/lib/perfis'
+import { podeAcessar } from '../../../shared/lib/accessProfiles'
 import { AcessoNegado } from '../../../shared/ui/AcessoNegado'
 import { useAuth } from '../hooks/useAuth'
 

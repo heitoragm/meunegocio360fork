@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Container from 'react-bootstrap/Container'
 import { useLocation } from 'react-router'
-import { NOME_DO_PERFIL } from '../../../shared/lib/perfis'
+import { NOME_DO_PERFIL } from '../../../shared/lib/accessProfiles'
 import { AvisoDeSucesso } from '../../../shared/ui/AvisoDeSucesso'
 import { useAuth } from '../../auth'
 
