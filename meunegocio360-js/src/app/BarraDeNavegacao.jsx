@@ -5,10 +5,10 @@ import Nav from 'react-bootstrap/Nav'
 import Navbar from 'react-bootstrap/Navbar'
 import Spinner from 'react-bootstrap/Spinner'
 import { Link, NavLink } from 'react-router'
-import icone from '../shared/assets/icone-meunegocio360-branco.png'
-import { NOME_DO_PERFIL } from '../shared/lib/accessProfiles'
 import { useAuth } from '../features/auth'
 import { ESTADO_EMPRESA, useEmpresa } from '../features/empresa'
+import icone from '../shared/assets/icone-meunegocio360-branco.png'
+import { NOME_DO_PERFIL } from '../shared/lib/accessProfiles'
 import { AoTrocarDeRota } from './AoTrocarDeRota'
 import { useMenuRecolhido } from './hooks/useMenuRecolhido'
 import { useSair } from './hooks/useSair'
@@ -38,6 +38,7 @@ function ConteudoDoSair({ saindo }) {
  */
 function MenuDaConta({ usuario, perfil, empresa, saindo, aoSair }) {
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0]
+  const nome = usuario.nome.trim().split(/\s+/).slice(1).join(/\s+/);
   return (
     <Dropdown align="end" autoClose="outside">
       <Dropdown.Toggle
@@ -48,8 +49,8 @@ function MenuDaConta({ usuario, perfil, empresa, saindo, aoSair }) {
         {primeiroNome}
       </Dropdown.Toggle>
       <Dropdown.Menu className="mn-menu-da-conta">
-        <Dropdown.ItemText className="fw-semibold text-break">{usuario.nome}</Dropdown.ItemText>
-        <Dropdown.ItemText>{perfil}</Dropdown.ItemText>
+        <Dropdown.ItemText>{nome}</Dropdown.ItemText>
+        <Dropdown.ItemText className="fw-semibold text-break">{perfil}</Dropdown.ItemText>
         {empresa && (
           <Dropdown.ItemText className="text-break">
             <span className="visually-hidden">Empresa: </span>
@@ -135,15 +136,6 @@ export function BarraDeNavegacao() {
             </Nav>
 
             <div className="d-none d-lg-flex align-items-center gap-3">
-              {nomeExibicao && (
-                <span
-                  className="navbar-text py-0 text-truncate mn-nome-empresa"
-                  title={nomeExibicao}
-                >
-                  <span className="visually-hidden">Empresa: </span>
-                  {nomeExibicao}
-                </span>
-              )}
               <MenuDaConta
                 usuario={usuario}
                 perfil={perfil}
@@ -156,14 +148,14 @@ export function BarraDeNavegacao() {
             <div className="d-lg-none">
               <hr className="my-2 border-dark opacity-100" />
               <div className="py-2">
+                <p className="mb-1 fw-semibold text-break">{usuario.nome}</p>
+                <p className="mb-0">{perfil}</p>
                 {nomeExibicao && (
-                  <p className="mb-1 fw-semibold text-break">
+                  <p className="mb-3 fw-semibold text-break">
                     <span className="visually-hidden">Empresa: </span>
                     {nomeExibicao}
                   </p>
                 )}
-                <p className="mb-0 text-break">{usuario.nome}</p>
-                <p className="mb-3">{perfil}</p>
                 <Button variant="outline-dark" className="w-100" onClick={aoSair} disabled={saindo}>
                   <ConteudoDoSair saindo={saindo} />
                 </Button>
