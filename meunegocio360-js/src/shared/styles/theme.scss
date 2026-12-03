@@ -125,19 +125,15 @@ $theme-colors: map-merge(
   }
 }
 
-// Botão só com ícone (pesquisar) com alvo de 44×44 px (RNF-FE-23) e ícone em Preto.
-.mn-botao-icone {
+// Ícone de pesquisa apenas visual (RF-FE-006): ocupa o mesmo espaço do hambúrguer, para a marca
+// ficar centralizada, sem aparência de botão.
+.mn-icone-pesquisa {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0;
   color: $mn-preto;
-
-  &:disabled {
-    color: $mn-preto;
-  }
 }
 
 // Hambúrguer também com alvo de 44 px.
@@ -146,17 +142,57 @@ $theme-colors: map-merge(
   min-height: 2.75rem;
 }
 
-// Item ativo do menu: além da cor (todos são Preto), sublinhado e negrito (informação não só por cor).
-.navbar .nav-link.active {
-  font-weight: $font-weight-semibold;
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-
 .navbar .nav-link {
   min-height: 2.75rem;
   display: flex;
   align-items: center;
+}
+
+// Item ativo do menu (RF-FE-006): além da cor (todos são Preto), negrito e barra inferior de 3 px,
+// para não depender só de cor (RNF-060). A sombra interna não desloca o layout.
+$mn-barra-item-ativo: 3px;
+
+.navbar .nav-link.active {
+  font-weight: $font-weight-bold;
+  box-shadow: inset 0 (-$mn-barra-item-ativo) 0 $mn-preto;
+}
+
+// Nome da empresa na barra larga: truncado com reticências, sem quebrar a barra; o nome completo
+// fica no menu da conta.
+.mn-nome-empresa {
+  max-width: 16rem;
+}
+
+// Menu da conta com largura para nomes longos, que quebram linha.
+.mn-menu-da-conta {
+  min-width: 16rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+
+  .dropdown-item {
+    min-height: 2.75rem;
+  }
+}
+
+// Skip link (RF-FE-006): visível ao receber foco, como faixa acima da barra (no fluxo, para não
+// cobrir o hambúrguer nem a marca), com contraste e anel de foco.
+.mn-skip-link:focus {
+  display: block;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  background-color: $mn-creme;
+  color: $mn-preto;
+  outline: $focus-ring-width solid $mn-preto;
+  outline-offset: 2px;
+}
+
+// O main recebe foco só por programa (troca de rota, skip link): não é um controle, sem contorno.
+.mn-conteudo-principal:focus {
+  outline: none;
+}
+
+// "Voltar ao topo" com alvo de 44 px (RNF-FE-23).
+.mn-voltar-ao-topo {
+  min-height: 2.75rem;
 }
 
 // Opções de rádio com alvo de 44 px (RNF-FE-23): a linha inteira do rótulo é clicável.

@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router'
-import { PERFIS } from '../shared/lib/perfis'
+import { ACCESS_PROFILES } from '../shared/lib/accessProfiles'
 import { LoginPage, RequireAuth, RequireRole } from '../features/auth'
 import {
   CadastroEmpresaPage,
@@ -53,7 +53,7 @@ export const router = createBrowserRouter([
                   {
                     path: '/empresa/cadastro',
                     element: (
-                      <RequireRole perfis={[PERFIS.ADMIN]}>
+                      <RequireRole perfis={[ACCESS_PROFILES.ADMIN]}>
                         <CadastroEmpresaPage />
                       </RequireRole>
                     ),
@@ -64,7 +64,11 @@ export const router = createBrowserRouter([
                       { path: '/', element: <InicioPage /> },
                       { path: '/empresa', element: <EmpresaPage /> },
                       {
-                        element: <RequireRole perfis={[PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL]} />,
+                        element: (
+                          <RequireRole
+                            perfis={[ACCESS_PROFILES.ADMIN, ACCESS_PROFILES.OPERADOR_COMERCIAL]}
+                          />
+                        ),
                         children: [
                           { path: '/clientes', element: <ClientesPage /> },
                           { path: '/clientes/novo', element: <NovoClientePage /> },
@@ -87,7 +91,9 @@ export const router = createBrowserRouter([
                       {
                         // Perfis invertidos em relação a clientes (RF-FE-004).
                         element: (
-                          <RequireRole perfis={[PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO]} />
+                          <RequireRole
+                            perfis={[ACCESS_PROFILES.ADMIN, ACCESS_PROFILES.OPERADOR_FINANCEIRO]}
+                          />
                         ),
                         children: [
                           { path: '/fornecedores', element: <FornecedoresPage /> },
@@ -105,13 +111,15 @@ export const router = createBrowserRouter([
                       },
                     ],
                   },
+                  // 404 dentro do layout (barra e rodapé, RF-FE-006), para qualquer perfil e
+                  // estado da empresa; sem sessão, RequireAuth leva ao login antes.
+                  { path: '*', element: <NaoEncontradaPage /> },
                 ],
               },
             ],
           },
         ],
       },
-      { path: '*', element: <NaoEncontradaPage /> },
     ],
   },
 ])

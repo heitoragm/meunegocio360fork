@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
-import { PERFIS } from '../../../shared/lib/perfis'
+import { ACCESS_PROFILES } from '../../../shared/lib/accessProfiles'
 import { Carregando } from '../../../shared/ui/Carregando'
 import { TelaDeErro } from '../../../shared/ui/TelaDeErro'
 import { useAuth } from '../../auth'
@@ -26,7 +26,7 @@ export function RequireEmpresa() {
         />
       )
     case ESTADO_EMPRESA.AUSENTE:
-      return usuario.perfil === PERFIS.ADMIN ? (
+      return usuario.perfil === ACCESS_PROFILES.ADMIN ? (
         <Navigate to="/empresa/cadastro" replace />
       ) : (
         <AguardandoEmpresa />

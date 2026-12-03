@@ -5,13 +5,16 @@ import Container from 'react-bootstrap/Container'
 import Row from 'react-bootstrap/Row'
 import { Navigate, useLocation } from 'react-router'
 import logo from '../../../shared/assets/logo-meunegocio360.png'
-import { Rodape } from '../../../shared/ui/Rodape'
+import { AppFooter } from '../../../shared/ui/AppFooter'
 import { AVISO_SESSAO_EXPIRADA, STATUS } from '../authContext'
 import { LoginForm } from '../components/LoginForm'
 import { destinoSeguro } from '../destinoSeguro'
 import { useAuth } from '../hooks/useAuth'
 
-/** Tela /login (RF-FE-001). Quem já está autenticado segue para a rota de origem ou "/". */
+/**
+ * Tela /login (RF-FE-001). Quem já está autenticado segue para a rota de origem ou "/". O cartão
+ * fica centralizado no espaço do main, e o rodapé no fim da janela (RF-FE-006).
+ */
 export default function LoginPage() {
   const { status, aviso } = useAuth()
   const location = useLocation()
@@ -23,7 +26,11 @@ export default function LoginPage() {
   return (
     <>
       <title>Entrar · MeuNegócio360</title>
-      <main className="flex-grow-1 d-flex align-items-center">
+      <main
+        id="conteudo-principal"
+        tabIndex={-1}
+        className="flex-grow-1 d-flex align-items-center py-4 mn-conteudo-principal"
+      >
         <Container>
           <Row className="justify-content-center">
             <Col xs={12} sm={10} md={7} lg={5} xl={4}>
@@ -51,7 +58,7 @@ export default function LoginPage() {
           </Row>
         </Container>
       </main>
-      <Rodape />
+      <AppFooter />
     </>
   )
 }
