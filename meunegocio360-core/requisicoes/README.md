@@ -37,4 +37,4 @@ As senhas são pedidas na hora de enviar (`# @prompt`) e nunca ficam gravadas no
 
 - Requisições nomeadas (`# @name`) só podem ser referenciadas dentro do mesmo arquivo. Por isso, cada arquivo faz o próprio login.
 - O cookie guardado vale para `localhost`. Quando é preciso enviar um cookie escolhido à mão (reuso, token desconhecido), a requisição usa `127.0.0.1`. Assim o REST Client não troca o cabeçalho `Cookie` pelo que guardou.
-- Para inspecionar o banco: `docker exec -it meunegocio360-core-db mysql -u meunegocio360 -p meunegocio360_core` e, por exemplo, `SELECT HEX(familia_id), token_hash, revogado_em FROM refresh_token;`. Só o hash SHA-256 é gravado.
+- Para inspecionar o banco: `docker exec -it meunegocio360-core-db psql -U meunegocio360 -d meunegocio360_core` e, por exemplo, `SELECT familia_id, token_hash, revogado_em FROM refresh_token;`. Só o hash SHA-256 é gravado.

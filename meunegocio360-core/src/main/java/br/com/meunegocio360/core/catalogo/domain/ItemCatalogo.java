@@ -123,7 +123,7 @@ public class ItemCatalogo {
     categoria = novaCategoria;
   }
 
-  /** DATETIME(6) guarda microssegundos: a resposta mostra o mesmo instante que as consultas. */
+  /** TIMESTAMPTZ(6) guarda microssegundos: a resposta mostra o mesmo instante que as consultas. */
   private static Instant naPrecisaoDoBanco(Instant instante) {
     return instante.truncatedTo(ChronoUnit.MICROS);
   }

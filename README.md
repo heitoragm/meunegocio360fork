@@ -60,9 +60,9 @@ Decisões novas e relevantes DEVEM ser registradas como ADR em `docs/adr/` (ver 
 | Camada | Tecnologia |
 | --- | --- |
 | Backend (cada serviço) | Java 17+, Spring Boot 4.x (Spring MVC), Spring Security, Spring Data JPA, springdoc-openapi, Maven Wrapper |
-| Banco de dados | MySQL 8.x, um banco por serviço |
+| Banco de dados | PostgreSQL 18, um banco por serviço |
 | Frontend | React 19, Vite, JavaScript, Bootstrap 5 |
-| Ambiente local | Docker Compose (MySQL) |
+| Ambiente local | Docker Compose (PostgreSQL) |
 | Implantação | Netlify (frontend) e Render (backend, via Docker) |
 | IDE | Visual Studio Code, com extensões de linguagem e de assistente de IA |
 
@@ -83,7 +83,7 @@ meunegocio360/
 ├── meunegocio360-suprimentos/    # (futuro) microsserviço Suprimentos
 ├── meunegocio360-js/             # frontend único (React + Vite)
 │   └── .env.example              # variáveis públicas do frontend (VITE_*)
-├── compose.yaml                  # infraestrutura local (MySQL do Núcleo)
+├── compose.yaml                  # infraestrutura local (PostgreSQL do Núcleo)
 ├── .env.example                  # variáveis de ambiente do backend e do compose
 ├── .gitignore                    # ignora .env e arquivos locais
 ├── AGENTS.md                     # instruções de contexto para assistentes de IA
@@ -141,7 +141,7 @@ JDK 17 ou superior, Node.js (versão LTS) com npm, Docker com Docker Compose, Gi
 cp .env.example .env
 cp meunegocio360-js/.env.example meunegocio360-js/.env.local
 
-# 2. Banco de dados do Núcleo (MySQL em contêiner)
+# 2. Banco de dados do Núcleo (PostgreSQL em contêiner)
 docker compose up -d
 
 # 3. Backend (na pasta do serviço; no Windows use mvnw.cmd)
@@ -162,7 +162,7 @@ A descrição de cada variável está comentada em [`.env.example`](./.env.examp
 
 | Onde | Comando | Para quê |
 | --- | --- | --- |
-| Raiz | `docker compose up -d` / `docker compose down` | Sobe / para o MySQL (mantém os dados). |
+| Raiz | `docker compose up -d` / `docker compose down` | Sobe / para o PostgreSQL (mantém os dados). |
 | Raiz | `docker compose down -v` | Para e **apaga** os dados locais do banco. |
 | `meunegocio360-core` | `./mvnw verify` | Compila e executa as verificações do backend. |
 | `meunegocio360-core` | `./mvnw spotless:apply` | Formata o código (disponível a partir de [RF-BE-001](./docs/requisitos/backend/RF-BE-001.md)). |
@@ -174,7 +174,7 @@ Scripts de teste serão acrescentados na fase de testes (ver [Contribuições](#
 
 ### Verificação manual da autenticação no Postman (RF-BE-001)
 
-1. Copie `.env.example` para `.env` e preencha `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `JWT_SECRET` (ao menos 32 bytes) e as senhas `SEED_*` (8 a 72 caracteres). Para testar por HTTP local, configure `APP_AUTH_COOKIE_SECURE=false`; essa opção só é permitida no perfil `dev`.
+1. Copie `.env.example` para `.env` e preencha `DB_PASSWORD`, `JWT_SECRET` (ao menos 32 bytes) e as senhas `SEED_*` (8 a 72 caracteres). Para testar por HTTP local, configure `APP_AUTH_COOKIE_SECURE=false`; essa opção só é permitida no perfil `dev`.
 2. Execute `docker compose up -d` e inicie o backend com o perfil `dev`. Crie um ambiente Postman com `baseUrl=http://localhost:8080` e `accessToken` vazio.
 3. Envie `POST {{baseUrl}}/api/v1/auth/login`, com `Content-Type: application/json` e corpo `{"email":"admin@meunegocio360.com.br","senha":"{{senhaAdmin}}"}`. Guarde a senha de seed em variável local/secret do Postman. Verifique `200`, `tokenType`, `expiresIn` e `usuario`; o `accessToken` deve ser salvo na variável de ambiente. O refresh deve aparecer somente no cookie `mn360_refresh`.
 4. Envie `GET {{baseUrl}}/api/v1/auth/me`; na aba **Authorization**, escolha autenticação por token e informe `{{accessToken}}`. Espere `200` e os mesmos dados de `usuario`. Sem autenticação, espere `401`, `WWW-Authenticate` e `application/problem+json`.
@@ -260,7 +260,7 @@ git switch -c feat/rf-be-001-login
 ## 7. Implantação
 
 ```
-Navegador ──► Netlify (SPA estática + repasse de /api/*) ──► Render (backend em Docker) ──► MySQL
+Navegador ──► Netlify (SPA estática + repasse de /api/*) ──► Render (backend em Docker) ──► Render Postgres
 ```
 
 Os requisitos de implantação estão em [RNF-100 a RNF-105](./docs/requisitos/GERAIS.md#311-implantação). Para o ambiente próprio do seu fork, crie os serviços abaixo apontando para o **seu fork** e a branch do requisito.
@@ -297,7 +297,22 @@ No painel do Render, crie um **Web Service** com *Language* `Docker`, *Root Dire
 
 As variáveis do seed de desenvolvimento (`SEED_*`) NÃO são configuradas em produção.
 
-**Banco de dados.** O Render **não oferece MySQL gerenciado** (apenas PostgreSQL e Key Value). Há duas alternativas para manter o MySQL: (1) um *Private Service* com a imagem Docker do MySQL e disco persistente no `/var/lib/mysql`, seguindo o [guia do Render](https://render.com/docs/deploy-mysql); ou (2) um serviço de MySQL gerenciado de um provedor externo, informando a URL em `DB_URL`. Instâncias gratuitas do Render não possuem disco persistente nem recebem tráfego de rede privada, portanto a opção (1) exige instância paga.
+**Banco de dados (Render Postgres).** O banco de produção é um PostgreSQL gerenciado pelo próprio Render ([documentação](https://render.com/docs/postgresql-creating-connecting)). Crie-o **antes** do primeiro deploy do Web Service:
+
+1. No painel, escolha **New → Postgres**, na **mesma região** do Web Service: a URL interna só funciona entre serviços da mesma conta e região. Mantenha *PostgreSQL Version* `18`, o padrão, que é a versão usada no ambiente local.
+2. Na página **Info** do banco, copie a *Internal Database URL*, no formato `postgresql://USUARIO:SENHA@HOST/BANCO`. A aplicação usa JDBC, com usuário e senha em variáveis separadas. Por isso, preencha assim no Web Service:
+
+   | Variável | Valor |
+   | --- | --- |
+   | `DB_URL` | `jdbc:postgresql://HOST:5432/BANCO` (o `HOST` e o `BANCO` da URL interna; 5432 é a porta padrão do Render Postgres) |
+   | `DB_USER` | `USUARIO` da URL interna |
+   | `DB_PASSWORD` | `SENHA` da URL interna |
+
+   Nunca cole a URL completa, que contém a senha, em `DB_URL`, em arquivos versionados ou em logs ([RNF-022](./docs/requisitos/GERAIS.md#34-segurança-e-privacidade)). Para exigir TLS na conexão interna, acrescente `?sslmode=require` a `DB_URL`.
+3. O schema é migrado pelo próprio deploy. Na subida, o Flyway aplica as migrations `V1` a `V7` (`meunegocio360-core/src/main/resources/db/migration`) e o Hibernate valida o mapeamento (`ddl-auto: validate`). Não há script manual. Os deploys seguintes aplicam só as migrations novas.
+4. Quem já tinha um ambiente com MySQL: os dados **não são copiados**. O PostgreSQL começa vazio, e a empresa e os cadastros precisam ser recriados. Depois de validar o novo banco, o serviço de MySQL antigo pode ser removido.
+
+No plano gratuito, o Render Postgres tem 1 GB de armazenamento e nenhum backup, e **expira 30 dias após a criação**: depois de 14 dias de carência, é apagado com todos os dados. Para uso contínuo, escolha um plano pago, que tem recuperação para um ponto no tempo.
 
 ### 7.2 Frontend no Netlify
 
@@ -327,8 +342,9 @@ Em *Environment variables*, defina `VITE_API_BASE_URL=/api/v1`.
 ### 7.3 Verificações no primeiro deploy
 
 1. `https://<seu-servico>.onrender.com/actuator/health` responde `UP`.
-2. O login pelo site do Netlify funciona e, em *DevTools → Application → Cookies*, o cookie de refresh é gravado para o domínio do **Netlify**, com `HttpOnly`, `Secure` e `SameSite=Strict`. A documentação do Netlify não detalha o repasse de `Set-Cookie` em *rewrites*; se o cookie não for gravado, use um domínio próprio com subdomínios do mesmo site (por exemplo, `app.` e `api.`), mantendo `SameSite=Strict`.
-3. Recarregar a página mantém a sessão (restauração por refresh token).
+2. Os logs do Web Service mostram o Flyway aplicando as migrations no Render Postgres, sem erro de validação do Hibernate.
+3. O login pelo site do Netlify funciona e, em *DevTools → Application → Cookies*, o cookie de refresh é gravado para o domínio do **Netlify**, com `HttpOnly`, `Secure` e `SameSite=Strict`. A documentação do Netlify não detalha o repasse de `Set-Cookie` em *rewrites*; se o cookie não for gravado, use um domínio próprio com subdomínios do mesmo site (por exemplo, `app.` e `api.`), mantendo `SameSite=Strict`.
+4. Recarregar a página mantém a sessão (restauração por refresh token).
 
 ### 7.4 Limitações do plano gratuito e *rollback*
 

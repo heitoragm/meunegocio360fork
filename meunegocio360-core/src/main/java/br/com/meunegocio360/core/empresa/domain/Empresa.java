@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /**
  * Empresa da instalação (RF-BE-002). Nunca é excluída, apenas inativada (RN-04). A unicidade de
- * "uma empresa ativa" (RN-02) é garantida pelo banco, pela coluna gerada {@code ativa_unica}, que
- * não é mapeada aqui por ser calculada pelo MySQL.
+ * "uma empresa ativa" (RN-02) é garantida pelo banco, pelo índice único parcial {@code
+ * uk_empresa_ativa_unica}, que contém apenas as linhas ativas.
  */
 @Entity
 @Table(name = "empresa")
@@ -93,7 +93,7 @@ public class Empresa {
   }
 
   /**
-   * DATETIME(6) guarda microssegundos: truncar aqui faz a resposta do cadastro mostrar o mesmo
+   * TIMESTAMPTZ(6) guarda microssegundos: truncar aqui faz a resposta do cadastro mostrar o mesmo
    * instante que as consultas seguintes.
    */
   private static Instant naPrecisaoDoBanco(Instant instante) {
