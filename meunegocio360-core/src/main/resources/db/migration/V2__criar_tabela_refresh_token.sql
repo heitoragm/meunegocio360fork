@@ -1,14 +1,14 @@
 -- RF-BE-001: refresh tokens rotativos. Guarda apenas o hash SHA-256 (RN-09).
 -- atualizado_em e versao seguem o padrão de toda tabela do projeto (RNF-BE-22).
 CREATE TABLE refresh_token (
-    id            BINARY(16)  NOT NULL,
-    usuario_id    BINARY(16)  NOT NULL,
-    familia_id    BINARY(16)  NOT NULL,
-    token_hash    CHAR(64)    NOT NULL,
-    expira_em     DATETIME(6) NOT NULL,
-    revogado_em   DATETIME(6) NULL,
-    criado_em     DATETIME(6) NOT NULL,
-    atualizado_em DATETIME(6) NOT NULL,
+    id            UUID        NOT NULL,
+    usuario_id    UUID        NOT NULL,
+    familia_id    UUID        NOT NULL,
+    token_hash    VARCHAR(64) NOT NULL,
+    expira_em     TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    revogado_em   TIMESTAMP(6) WITH TIME ZONE NULL,
+    criado_em     TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    atualizado_em TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     versao        BIGINT      NOT NULL,
     CONSTRAINT pk_refresh_token PRIMARY KEY (id),
     CONSTRAINT uk_refresh_token_hash UNIQUE (token_hash),
