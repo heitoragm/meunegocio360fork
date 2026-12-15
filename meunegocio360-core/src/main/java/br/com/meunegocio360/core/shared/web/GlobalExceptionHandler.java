@@ -39,16 +39,13 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ProblemDetail> tratarApi(ApiException ex, HttpServletRequest request) {
     ResponseEntity.BodyBuilder resposta = ResponseEntity.status(ex.getStatus());
     ex.getCabecalhos().forEach(resposta::header);
-    return resposta
-        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .body(
-            problema(
-                ex.getStatus(),
-                ex.getTipo(),
-                ex.getTitulo(),
-                ex.getMessage(),
-                ex.getCode(),
-                request));
+    ProblemDetail problema =
+        problema(
+            ex.getStatus(), ex.getTipo(), ex.getTitulo(), ex.getMessage(), ex.getCode(), request);
+    if (!ex.getErros().isEmpty()) {
+      problema.setProperty("errors", ex.getErros());
+    }
+    return resposta.contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problema);
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
