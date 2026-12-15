@@ -20,6 +20,7 @@ Arquivos `.http` para verificar manualmente os critérios de aceite dos requisit
 | `14-catalogo-admin.http` | RF-BE-005 como `ADMIN`: categoria duplicada sem acento, código duplicado, `tipo` imutável, categoria em uso, inativação de categoria e exclusões. |
 | `15-catalogo-operador-comercial.http` | RF-BE-005 como `OPERADOR_COMERCIAL`: produto (`UN`) e serviço (`H`), preço negativo ou com vírgula, filtros por tipo e categoria, busca por código, edição com `versao` e conflito. |
 | `16-catalogo-operador-financeiro.http` | RF-BE-005 como `OPERADOR_FINANCEIRO`: itens e categorias respondem `403`, mesmo com corpo inválido. |
+| `17-vendas-operador-comercial.http` | RF-BE-007 como `OPERADOR_COMERCIAL`: rascunho com total calculado e arredondamento, validações e confirmação sem itens, confirmação com parcelas, venda imutável, vínculos de cliente e item, cancelamento e listagem com filtros. |
 
 ## Preparação
 

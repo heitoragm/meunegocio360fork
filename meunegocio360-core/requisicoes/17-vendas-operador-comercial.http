@@ -1,0 +1,283 @@
+# RF-BE-007 — Vendas, perfil OPERADOR_COMERCIAL: 3 casos de teste de ponta a ponta.
+#
+# Pré-requisito: empresa ativa (execute antes o arquivo 05-empresa-admin.http).
+# Execute NA ORDEM. O arquivo cria o próprio cliente e os itens de catálogo (dependências da venda).
+# Cliente e itens que passam a ter venda NÃO podem mais ser excluídos (só inativados, RN-13), então
+# em uma nova execução informe outro CPF no prompt do passo 2 (o código do item já é aleatório).
+#
+# Caso 1 (passos 4 a 6)   — rascunho com total calculado no servidor, preço do catálogo e arredondamento.
+# Caso 2 (passos 7 a 10)  — validações de quantidade/preço e confirmação de venda sem itens.
+# Caso 3 (passos 11 a 20) — confirmação com parcelas, imutabilidade, vínculos e cancelamento.
+#
+# Sem a implementação de RF-BE-008, "contasReceber" volta vazio; as parcelas só são geradas de verdade
+# depois dele (a divisão 33.33 / 33.33 / 33.34 é calculada, mas não há quem a receba ainda).
+
+@baseUrl = http://localhost:8080/api/v1
+
+### 1. Login como OPERADOR_COMERCIAL
+# @name login
+# @prompt senha Senha do operador comercial (valor de SEED_USUARIO_SENHA no .env)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "usuario@meunegocio360.com.br",
+  "senha": "{{senha}}"
+}
+
+### 2. Dependência: cliente → 201
+# @name cliente
+# @prompt cpf CPF válido e ainda não cadastrado (ex.: 52998224725 na primeira execução)
+POST {{baseUrl}}/clientes
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipoPessoa": "FISICA",
+  "nome": "Maria da Silva",
+  "documento": "{{cpf}}"
+}
+
+### 3. Dependência: produto "Mouse sem fio" a 89.90 e serviço "Formatação de notebook" a 150.00 → 201
+# @name produto
+POST {{baseUrl}}/itens-catalogo
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipo": "PRODUTO",
+  "codigo": "MSE-{{$randomInt 1000 9999}}",
+  "nome": "Mouse sem fio",
+  "preco": "89.90"
+}
+
+###
+# @name servico
+POST {{baseUrl}}/itens-catalogo
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipo": "SERVICO",
+  "nome": "Formatação de notebook",
+  "preco": "150.00"
+}
+
+############################################################################
+# CASO 1 — Rascunho com total calculado, preço do catálogo e arredondamento
+############################################################################
+
+### 4. Rascunho com 2 itens → 201 + Location; status RASCUNHO, numero null, total "374.75",
+###    itens com total "224.75" (2.500 × 89.90) e "150.00" (sem precoUnitario: usa o preço do catálogo)
+# @name venda
+POST {{baseUrl}}/vendas
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "dataVenda": "2026-12-10",
+  "observacao": "Entrega na loja",
+  "itens": [
+    {
+      "itemCatalogoId": "{{produto.response.body.$.id}}",
+      "quantidade": "2.500",
+      "precoUnitario": "89.90"
+    },
+    {
+      "itemCatalogoId": "{{servico.response.body.$.id}}",
+      "quantidade": "1"
+    }
+  ]
+}
+
+### 5. Arredondamento por item: 1.500 × 0.05 = 0.075 → total do item e da venda "0.08"
+# @name arredondamento
+POST {{baseUrl}}/vendas
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "dataVenda": "2026-12-10",
+  "itens": [
+    {
+      "itemCatalogoId": "{{produto.response.body.$.id}}",
+      "quantidade": "1.500",
+      "precoUnitario": "0.05"
+    }
+  ]
+}
+
+### 6. Limpeza do rascunho do passo 5 → 204 (só rascunho pode ser excluído)
+DELETE {{baseUrl}}/vendas/{{arredondamento.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+############################################################################
+# CASO 2 — Validações e confirmação de venda sem itens
+############################################################################
+
+### 7. Quantidade com 4 casas e preço negativo → 400 VALIDATION_ERROR,
+###    com errors[] em "itens[0].quantidade" e "itens[0].precoUnitario"
+POST {{baseUrl}}/vendas
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "itens": [
+    {
+      "itemCatalogoId": "{{produto.response.body.$.id}}",
+      "quantidade": "1.2345",
+      "precoUnitario": "-1.00"
+    }
+  ]
+}
+
+### 8. Item inexistente (ou inativo) → 422 ITEM_INVALID, com "itens[0].itemCatalogoId" em errors[]
+POST {{baseUrl}}/vendas
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "itens": [
+    {
+      "itemCatalogoId": "00000000-0000-4000-8000-000000000000",
+      "quantidade": "1"
+    }
+  ]
+}
+
+### 9. Rascunho SEM itens é permitido → 201, total "0.00"
+# @name rascunhoVazio
+POST {{baseUrl}}/vendas
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "dataVenda": "2026-12-10",
+  "itens": []
+}
+
+### 10. Confirmar sem itens → 422 SALE_WITHOUT_ITEMS; a venda continua RASCUNHO, sem número
+POST {{baseUrl}}/vendas/{{rascunhoVazio.response.body.$.id}}/confirmacao
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "parcelas": 1
+}
+
+############################################################################
+# CASO 3 — Confirmação com parcelas, imutabilidade, vínculos e cancelamento
+############################################################################
+
+### 11. Vencimento anterior à data da venda → 400 VALIDATION_ERROR no campo "primeiroVencimento"
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/confirmacao
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "parcelas": 3,
+  "primeiroVencimento": "2026-12-09"
+}
+
+### 12. Confirmação em 3 parcelas → 200; status CONFIRMADA, numero sequencial da empresa,
+###     confirmadaEm/confirmadaPor, versao 1 e histórico com VENDA_CONFIRMADA
+###     (contasReceber vazio até RF-BE-008)
+# @name confirmada
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/confirmacao
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "parcelas": 3,
+  "primeiroVencimento": "2026-12-10"
+}
+
+### 13. Nova confirmação → 422 SALE_INVALID_STATUS (o status é conferido antes da versão)
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/confirmacao
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "parcelas": 3
+}
+
+### 14. Editar venda confirmada → 422 SALE_INVALID_STATUS
+PUT {{baseUrl}}/vendas/{{venda.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "dataVenda": "2026-12-10",
+  "itens": [
+    {
+      "itemCatalogoId": "{{produto.response.body.$.id}}",
+      "quantidade": "1"
+    }
+  ],
+  "versao": 1
+}
+
+### 15. Excluir venda confirmada → 422 SALE_INVALID_STATUS
+DELETE {{baseUrl}}/vendas/{{venda.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 16. Excluir cliente e item que têm venda → 422 CUSTOMER_HAS_HISTORY e 422 ITEM_HAS_HISTORY
+DELETE {{baseUrl}}/clientes/{{cliente.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+###
+DELETE {{baseUrl}}/itens-catalogo/{{produto.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 17. Cancelar sem motivo válido → 400 VALIDATION_ERROR no campo "motivo"
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 1,
+  "motivo": "abc"
+}
+
+### 18. Cancelar com motivo → 200; status CANCELADA, canceladaEm/canceladaPor, motivoCancelamento,
+###     itens preservados e histórico com VENDA_CONFIRMADA e VENDA_CANCELADA
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 1,
+  "motivo": "Cliente desistiu da compra"
+}
+
+### 19. Cancelar de novo → 422 SALE_INVALID_STATUS (CANCELADA é estado final)
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 2,
+  "motivo": "Cliente desistiu da compra"
+}
+
+### 20. Venda cancelada continua consultável na listagem (intervalo de datas inclusivo, busca sem acentos)
+GET {{baseUrl}}/vendas?status=CANCELADA&de=2026-12-01&ate=2026-12-31&q=maria
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 21. Consulta por id: itens, histórico e preço gravado na venda
+GET {{baseUrl}}/vendas/{{venda.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 22. Limpeza: exclui o rascunho vazio do passo 9 → 204
+DELETE {{baseUrl}}/vendas/{{rascunhoVazio.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
