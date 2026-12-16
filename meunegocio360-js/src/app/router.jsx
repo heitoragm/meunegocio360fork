@@ -27,6 +27,7 @@ import {
   NovoItemPage,
 } from '../features/catalogo'
 import { InicioPage } from '../features/inicio'
+import { NovaVendaPage, VendaPage, VendasPage } from '../features/vendas'
 import { AppLayout } from './AppLayout'
 import { NaoEncontradaPage } from './pages'
 import { RootLayout } from './RootLayout'
@@ -78,6 +79,10 @@ export const router = createBrowserRouter([
                           { path: '/catalogo/novo', element: <NovoItemPage /> },
                           { path: '/catalogo/categorias', element: <CategoriasPage /> },
                           { path: '/catalogo/:id', element: <EditarItemPage /> },
+                          // Registro de vendas (RF-FE-007), mesmos perfis.
+                          { path: '/vendas', element: <VendasPage /> },
+                          { path: '/vendas/nova', element: <NovaVendaPage /> },
+                          { path: '/vendas/:id', element: <VendaPage /> },
                           // Rotas /dev/* de apoio aos seletores: só em desenvolvimento; no build
                           // de produção a condição é falsa e a página nem entra no pacote.
                           ...(import.meta.env.DEV

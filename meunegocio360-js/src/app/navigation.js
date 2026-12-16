@@ -14,6 +14,7 @@ export const navigationItems = Object.freeze([
   { rota: '/clientes', rotulo: 'Clientes', perfis: [ADMIN, OPERADOR_COMERCIAL] },
   { rota: '/fornecedores', rotulo: 'Fornecedores', perfis: [ADMIN, OPERADOR_FINANCEIRO] },
   { rota: '/catalogo', rotulo: 'Catálogo', perfis: [ADMIN, OPERADOR_COMERCIAL] },
+  { rota: '/vendas', rotulo: 'Vendas', perfis: [ADMIN, OPERADOR_COMERCIAL] },
   { rota: '/empresa', rotulo: 'Empresa', perfis: TODOS_OS_PERFIS },
   { rota: '/empresa/cadastro', rotulo: 'Cadastrar empresa', perfis: [ADMIN], semEmpresa: true },
 ])

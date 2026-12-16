@@ -221,3 +221,37 @@ $mn-barra-item-ativo: 3px;
 .mn-opcao-sugestao {
   cursor: pointer;
 }
+
+// Itens da venda (RF-FE-007): tabela a partir de `md`; no celular cada linha vira um cartão, com o
+// rótulo de cada campo visível acima dele e sem rolagem horizontal da página (RNF-061).
+.mn-itens-venda {
+  @media (max-width: 767.98px) {
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    td {
+      display: block;
+      width: 100%;
+    }
+
+    tr {
+      border: $border-width solid $border-color;
+      border-radius: $border-radius;
+      margin-bottom: 1rem;
+      padding: 0.5rem 0.75rem;
+    }
+
+    td {
+      border: 0;
+      padding: 0.25rem 0;
+    }
+  }
+}
+
+// Valor de venda cancelada: riscado, mas o texto "Cancelada" continua na linha (RNF-060).
+.mn-valor-cancelado {
+  text-decoration: line-through;
+}
