@@ -3,8 +3,9 @@ import Container from 'react-bootstrap/Container'
 import Dropdown from 'react-bootstrap/Dropdown'
 import Nav from 'react-bootstrap/Nav'
 import Navbar from 'react-bootstrap/Navbar'
+import NavDropdown from 'react-bootstrap/NavDropdown'
 import Spinner from 'react-bootstrap/Spinner'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { useAuth } from '../features/auth'
 import { ESTADO_EMPRESA, useEmpresa } from '../features/empresa'
 import icone from '../shared/assets/icone-meunegocio360-branco.png'
@@ -12,12 +13,49 @@ import { NOME_DO_PERFIL } from '../shared/lib/accessProfiles'
 import { AoTrocarDeRota } from './AoTrocarDeRota'
 import { useMenuRecolhido } from './hooks/useMenuRecolhido'
 import { useSair } from './hooks/useSair'
-import { itensDeNavegacao } from './navigation'
+import { entradasDoMenu, itensDeNavegacao } from './navigation'
 
 function itensDoEstado(perfil, estado) {
   if (estado === ESTADO_EMPRESA.ATIVA) return itensDeNavegacao(perfil, true)
   if (estado === ESTADO_EMPRESA.AUSENTE) return itensDeNavegacao(perfil, false)
   return []
+}
+
+const pertenceA = (rota, caminho) => caminho === rota || caminho.startsWith(`${rota}/`)
+
+/**
+ * Grupo do menu (RF-FE-006, "Evolução para grupos"): menu suspenso em tela larga (botão com
+ * `aria-expanded`, setas e Esc) e, no menu recolhido, um título com os itens listados abaixo,
+ * sem menu aninhado. Fica ativo quando a rota atual pertence a um de seus itens.
+ */
+function GrupoDoMenu({ grupo, itens }) {
+  const { pathname } = useLocation()
+  const ativo = itens.some((item) => pertenceA(item.rota, pathname))
+  return (
+    <>
+      <NavDropdown title={grupo} id={`grupo-${grupo}`} active={ativo} className="d-none d-lg-block">
+        {itens.map((item) => (
+          <NavDropdown.Item key={item.rota} as={NavLink} to={item.rota} eventKey={item.rota}>
+            {item.rotulo}
+          </NavDropdown.Item>
+        ))}
+      </NavDropdown>
+      <div className="d-lg-none">
+        <span className={`nav-link fw-semibold disabled${ativo ? ' active' : ''}`}>{grupo}</span>
+        {itens.map((item) => (
+          <Nav.Link
+            key={item.rota}
+            as={NavLink}
+            to={item.rota}
+            eventKey={item.rota}
+            className="ps-4"
+          >
+            {item.rotulo}
+          </Nav.Link>
+        ))}
+      </div>
+    </>
+  )
 }
 
 function ConteudoDoSair({ saindo }) {
@@ -38,7 +76,7 @@ function ConteudoDoSair({ saindo }) {
  */
 function MenuDaConta({ usuario, perfil, empresa, saindo, aoSair }) {
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0]
-  const nome = usuario.nome.trim().split(/\s+/).slice(1).join(/\s+/);
+  const nome = usuario.nome.trim().split(/\s+/).slice(1).join(/\s+/)
   return (
     <Dropdown align="end" autoClose="outside">
       <Dropdown.Toggle
@@ -122,17 +160,21 @@ export function BarraDeNavegacao() {
 
           <Navbar.Collapse id="menu-principal" className="order-3">
             <Nav className="me-auto">
-              {itens.map((item) => (
-                <Nav.Link
-                  key={item.rota}
-                  as={NavLink}
-                  to={item.rota}
-                  end={item.end}
-                  eventKey={item.rota}
-                >
-                  {item.rotulo}
-                </Nav.Link>
-              ))}
+              {entradasDoMenu(itens).map((entrada) =>
+                entrada.grupo ? (
+                  <GrupoDoMenu key={entrada.grupo} grupo={entrada.grupo} itens={entrada.itens} />
+                ) : (
+                  <Nav.Link
+                    key={entrada.rota}
+                    as={NavLink}
+                    to={entrada.rota}
+                    end={entrada.end}
+                    eventKey={entrada.rota}
+                  >
+                    {entrada.rotulo}
+                  </Nav.Link>
+                ),
+              )}
             </Nav>
 
             <div className="d-none d-lg-flex align-items-center gap-3">

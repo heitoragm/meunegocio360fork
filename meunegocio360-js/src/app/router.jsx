@@ -27,6 +27,7 @@ import {
   NovoItemPage,
 } from '../features/catalogo'
 import { InicioPage } from '../features/inicio'
+import { ContaPage, ContasReceberPage, NovaContaPage } from '../features/contasreceber'
 import { NovaVendaPage, VendaPage, VendasPage } from '../features/vendas'
 import { AppLayout } from './AppLayout'
 import { NaoEncontradaPage } from './pages'
@@ -104,6 +105,10 @@ export const router = createBrowserRouter([
                           { path: '/fornecedores', element: <FornecedoresPage /> },
                           { path: '/fornecedores/novo', element: <NovoFornecedorPage /> },
                           { path: '/fornecedores/:id', element: <EditarFornecedorPage /> },
+                          // Contas a receber (RF-FE-008), mesmos perfis.
+                          { path: '/contas-receber', element: <ContasReceberPage /> },
+                          { path: '/contas-receber/nova', element: <NovaContaPage /> },
+                          { path: '/contas-receber/:id', element: <ContaPage /> },
                           ...(import.meta.env.DEV
                             ? [
                                 {

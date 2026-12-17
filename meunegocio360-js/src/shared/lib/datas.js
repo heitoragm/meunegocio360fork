@@ -36,3 +36,8 @@ export function formatarDataHora(instante, fuso = FUSO_PADRAO) {
     .format(new Date(instante))
     .replace(',', '')
 }
+
+/** 1 → "1 dia"; 3 → "3 dias". */
+export function rotuloDeDias(dias) {
+  return dias === 1 ? '1 dia' : `${dias} dias`
+}
