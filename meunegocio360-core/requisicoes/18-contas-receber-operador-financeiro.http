@@ -1,0 +1,350 @@
+# RF-BE-008 — Contas a receber, perfil OPERADOR_FINANCEIRO: 3 casos de teste de ponta a ponta.
+#
+# Pré-requisito: empresa ativa (execute antes o arquivo 05-empresa-admin.http).
+# Execute NA ORDEM. O arquivo cria o próprio cliente (e, no caso 2, item de catálogo e venda): o
+# OPERADOR_FINANCEIRO só LÊ clientes, então cliente, item e venda são criados com o login do
+# OPERADOR_COMERCIAL (dependências), e as contas são operadas com o login do financeiro.
+# Cliente com conta a receber NÃO pode mais ser excluído (só inativado, RN-14), então em uma nova
+# execução informe outro CPF no prompt do passo 2.
+#
+# Caso 1 (passos 3 a 9)   — lançamento manual, validações, situação VENCIDA derivada da data e resumo.
+# Caso 2 (passos 10 a 20) — venda gera as contas, edição limitada, baixa com movimento de caixa e estorno.
+# Caso 3 (passos 21 a 30) — cancelamento manual, conta de venda, cancelamento da venda e vínculos.
+#
+# O movimento de caixa ainda não tem API (RF-BE-010): confira-o no banco com
+#   select tipo, valor, origem, sequencia_baixa, estorna_movimento_id from movimento_caixa;
+
+@baseUrl = http://localhost:8080/api/v1
+
+### 1. Login como OPERADOR_COMERCIAL (cria cliente, item e venda)
+# @name loginComercial
+# @prompt senhaComercial Senha do operador comercial (valor de SEED_USUARIO_SENHA no .env)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "usuario@meunegocio360.com.br",
+  "senha": "{{senhaComercial}}"
+}
+
+### 1b. Login como OPERADOR_FINANCEIRO (opera as contas)
+# @name login
+# @prompt senha Senha do operador financeiro (valor de SEED_FINANCEIRO_SENHA no .env)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "financeiro@meunegocio360.com.br",
+  "senha": "{{senha}}"
+}
+
+### 2. Dependência: cliente → 201
+# @name cliente
+# @prompt cpf CPF válido e ainda não cadastrado (ex.: 52998224725 na primeira execução)
+POST {{baseUrl}}/clientes
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipoPessoa": "FISICA",
+  "nome": "Maria da Silva",
+  "documento": "{{cpf}}"
+}
+
+############################################################################
+# CASO 1 — Lançamento manual, validações e situação VENCIDA derivada da data
+############################################################################
+
+### 3. Financeiro consulta o cliente (somente leitura) → 200
+GET {{baseUrl}}/clientes/{{cliente.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 4. Lançamento manual a vencer → 201, origem MANUAL, status ABERTA, venda e parcela nulos
+# @name contaFutura
+POST {{baseUrl}}/contas-receber
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "descricao": "Serviço avulso",
+  "valor": "250.00",
+  "vencimento": "{{$datetime 'YYYY-MM-DD' 30 d}}"
+}
+
+### 5. Valor "0", valor "10,5" e descrição vazia → 400 VALIDATION_ERROR, com errors[] por campo
+POST {{baseUrl}}/contas-receber
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "descricao": "",
+  "valor": "10,5",
+  "vencimento": "{{$datetime 'YYYY-MM-DD' 0 d}}"
+}
+
+### 6. Cliente inexistente → 422 CUSTOMER_INVALID
+POST {{baseUrl}}/contas-receber
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "00000000-0000-4000-8000-000000000000",
+  "descricao": "Serviço avulso",
+  "valor": "10.00",
+  "vencimento": "{{$datetime 'YYYY-MM-DD' 0 d}}"
+}
+
+### 7. Conta que venceu ontem → 201 já com status VENCIDA e diasEmAtraso 1 (o banco guarda ABERTA)
+# @name contaOntem
+POST {{baseUrl}}/contas-receber
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "descricao": "Serviço de ontem",
+  "valor": "250.00",
+  "vencimento": "{{$datetime 'YYYY-MM-DD' -1 d}}"
+}
+
+### 8. Conta que vence hoje → 201 com status ABERTA (vencer hoje não é estar vencida)
+# @name contaHoje
+POST {{baseUrl}}/contas-receber
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "descricao": "Serviço de hoje",
+  "valor": "250.00",
+  "vencimento": "{{$datetime 'YYYY-MM-DD' 0 d}}"
+}
+
+### 9. Filtro VENCIDA → só "Serviço de ontem"; o resumo separa vencidas e a vencer
+GET {{baseUrl}}/contas-receber?status=VENCIDA&clienteId={{cliente.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+###
+# Resumo por situação (ignora o filtro de status) → ABERTA 2 / "500.00", VENCIDA 1 / "250.00"
+GET {{baseUrl}}/contas-receber/resumo?clienteId={{cliente.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+############################################################################
+# CASO 2 — Venda gera as contas; baixa cria o movimento de caixa; estorno
+############################################################################
+
+### 10. Dependência: serviço "Consultoria" a 100.00 → 201
+# @name servico
+POST {{baseUrl}}/itens-catalogo
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipo": "SERVICO",
+  "nome": "Consultoria {{$randomInt 1000 9999}}",
+  "preco": "100.00"
+}
+
+### 11. Dependência: rascunho de venda de R$ 100,00 → 201
+# @name venda
+POST {{baseUrl}}/vendas
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "dataVenda": "{{$datetime 'YYYY-MM-DD' 0 d}}",
+  "itens": [ { "itemCatalogoId": "{{servico.response.body.$.id}}", "quantidade": "1" } ]
+}
+
+### 12. Confirmação em 3 parcelas → 200; contasReceber com 33.33, 33.33 e 33.34 (soma = total)
+# @name confirmada
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/confirmacao
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "parcelas": 3,
+  "primeiroVencimento": "{{$datetime 'YYYY-MM-DD' 10 d}}"
+}
+
+### 13. Confirmação repetida → 422 SALE_INVALID_STATUS, sem contas novas
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/confirmacao
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 1,
+  "parcelas": 3
+}
+
+### 14. Contas da venda → 3 contas de origem VENDA, "Venda nº N — parcela n/3", ABERTA
+# @name contasDaVenda
+GET {{baseUrl}}/contas-receber?vendaId={{venda.response.body.$.id}}&status=TODAS
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 15. Conta de venda: alterar o VALOR → 422 RECEIVABLE_LINKED_TO_SALE
+PUT {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "clienteId": "{{cliente.response.body.$.id}}",
+  "descricao": "{{contasDaVenda.response.body.$.content[0].descricao}}",
+  "valor": "1.00",
+  "vencimento": "{{contasDaVenda.response.body.$.content[0].vencimento}}",
+  "versao": 0
+}
+
+### 16. Baixa com data futura → 400 VALIDATION_ERROR; nenhuma baixa é feita
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}/baixa
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "dataPagamento": "{{$datetime 'YYYY-MM-DD' 1 d}}",
+  "versao": 0
+}
+
+### 17. Baixa da 1ª parcela → 200, status PAGA, dataPagamento e movimentoCaixaId (1 ENTRADA no caixa)
+# @name baixa
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}/baixa
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "dataPagamento": "{{$datetime 'YYYY-MM-DD' 0 d}}",
+  "versao": 0
+}
+
+### 18. Baixa repetida → 422 RECEIVABLE_INVALID_STATUS e nenhum movimento novo
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}/baixa
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "dataPagamento": "{{$datetime 'YYYY-MM-DD' 0 d}}",
+  "versao": {{baixa.response.body.$.versao}}
+}
+
+### 19. Estorno da baixa → 200, volta a ABERTA sem dataPagamento; cria 1 SAIDA que estorna a ENTRADA
+# @name estorno
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}/estorno
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": {{baixa.response.body.$.versao}},
+  "motivo": "Cheque devolvido"
+}
+
+### 20. Nova baixa → 200; novo movimento de entrada (sequencia_baixa 2), sem violar a unicidade
+# @name novaBaixa
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}/baixa
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "dataPagamento": "{{$datetime 'YYYY-MM-DD' 0 d}}",
+  "versao": {{estorno.response.body.$.versao}}
+}
+
+############################################################################
+# CASO 3 — Cancelamento, conta de venda, cancelamento da venda e vínculos
+############################################################################
+
+### 21. Cancelamento da conta manual de ontem, com motivo curto → 400 VALIDATION_ERROR
+POST {{baseUrl}}/contas-receber/{{contaOntem.response.body.$.id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "motivo": "abc"
+}
+
+### 22. Cancelamento válido → 200 CANCELADA, com canceladaEm, canceladaPor e motivo; segue consultável
+POST {{baseUrl}}/contas-receber/{{contaOntem.response.body.$.id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "motivo": "Lançamento em duplicidade"
+}
+
+### 23. Cancelar de novo → 422 RECEIVABLE_INVALID_STATUS
+POST {{baseUrl}}/contas-receber/{{contaOntem.response.body.$.id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 1,
+  "motivo": "Lançamento em duplicidade"
+}
+
+### 24. Cancelar DIRETO a 2ª parcela da venda → 422 RECEIVABLE_LINKED_TO_SALE
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[1].id}}/cancelamento
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": 0,
+  "motivo": "Tentativa direta"
+}
+
+### 25. Cancelar a VENDA com a 1ª parcela paga → 422 SALE_HAS_PAID_RECEIVABLES; a venda segue CONFIRMADA
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/cancelamento
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": {{confirmada.response.body.$.versao}},
+  "motivo": "Cliente desistiu da compra"
+}
+
+### 26. Estorna a baixa e cancela a VENDA → 200 CANCELADA e as 3 contas passam a CANCELADA
+POST {{baseUrl}}/contas-receber/{{contasDaVenda.response.body.$.content[0].id}}/estorno
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": {{novaBaixa.response.body.$.versao}},
+  "motivo": "Pagamento recusado"
+}
+
+###
+POST {{baseUrl}}/vendas/{{venda.response.body.$.id}}/cancelamento
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "versao": {{confirmada.response.body.$.versao}},
+  "motivo": "Cliente desistiu da compra"
+}
+
+### 27. Contas da venda cancelada → 3 contas CANCELADA (auditadas com o usuário que cancelou a venda)
+GET {{baseUrl}}/contas-receber?vendaId={{venda.response.body.$.id}}&status=CANCELADA
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 28. Excluir o cliente, que tem contas → 422 CUSTOMER_HAS_HISTORY (só inativar)
+DELETE {{baseUrl}}/clientes/{{cliente.response.body.$.id}}
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+
+### 29. Perfil comercial não acessa contas a receber → 403 ACCESS_DENIED
+GET {{baseUrl}}/contas-receber
+Authorization: Bearer {{loginComercial.response.body.$.accessToken}}
+
+### 30. Financeiro não escreve em clientes → 403 ACCESS_DENIED
+POST {{baseUrl}}/clientes
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipoPessoa": "FISICA",
+  "nome": "Tentativa do Financeiro",
+  "documento": "39053344705"
+}

@@ -39,11 +39,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Clientes da empresa ativa (RF-BE-003). Matriz de autorização (RNF-BE-47): ADMIN e
- * OPERADOR_COMERCIAL em todas as operações; OPERADOR_FINANCEIRO recebe 403.
+ * OPERADOR_COMERCIAL em todas as operações; OPERADOR_FINANCEIRO só consulta (GET, RF-BE-008) e
+ * recebe 403 nas demais.
  */
 @RestController
 @RequestMapping("/api/v1/clientes")
-@PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR_COMERCIAL')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR_COMERCIAL', 'OPERADOR_FINANCEIRO')")
 @Tag(name = "Clientes", description = "Cadastro, busca, situação e exclusão condicionada")
 @SecurityRequirement(name = OpenApiConfig.BEARER)
 @ApiResponse(
@@ -52,7 +53,7 @@ import org.springframework.web.bind.annotation.RestController;
     content = @Content(mediaType = ClienteController.PROBLEM_JSON))
 @ApiResponse(
     responseCode = "403",
-    description = "Perfil sem permissão (OPERADOR_FINANCEIRO)",
+    description = "Perfil sem permissão (OPERADOR_FINANCEIRO fora das consultas)",
     content =
         @Content(
             mediaType = ClienteController.PROBLEM_JSON,
@@ -131,6 +132,7 @@ public class ClienteController {
     return ClienteResponse.de(consultarCliente.executar(id));
   }
 
+  @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR_COMERCIAL')")
   @PostMapping
   @Operation(
       summary = "Cadastra um cliente",
@@ -159,6 +161,7 @@ public class ClienteController {
     return ResponseEntity.created(URI.create("/api/v1/clientes/" + cliente.id())).body(cliente);
   }
 
+  @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR_COMERCIAL')")
   @PutMapping("/{id}")
   @Operation(summary = "Edita um cliente", description = "Exige a versao lida.")
   @ApiResponse(responseCode = "200", description = "Cliente atualizado")
@@ -189,6 +192,7 @@ public class ClienteController {
         atualizarCliente.executar(id, requisicao.paraDados(), requisicao.versao()));
   }
 
+  @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR_COMERCIAL')")
   @PatchMapping("/{id}/situacao")
   @Operation(
       summary = "Inativa ou reativa um cliente",
@@ -212,6 +216,7 @@ public class ClienteController {
         alterarSituacaoDoCliente.executar(id, requisicao.ativo(), requisicao.versao()));
   }
 
+  @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR_COMERCIAL')")
   @DeleteMapping("/{id}")
   @Operation(
       summary = "Exclui um cliente sem vínculos",

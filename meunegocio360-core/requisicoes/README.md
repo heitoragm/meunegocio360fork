@@ -13,7 +13,7 @@ Arquivos `.http` para verificar manualmente os critérios de aceite dos requisit
 | `07-empresa-operador-financeiro.http` | RF-BE-002 como `OPERADOR_FINANCEIRO`: consulta permitida; escrita negada (`403`). |
 | `08-clientes-admin.http` | RF-BE-003 como `ADMIN`: cadastro de pessoa jurídica, documento incompatível, busca por documento, edição com `versao`, conflito de versão e exclusão. |
 | `09-clientes-operador-comercial.http` | RF-BE-003 como `OPERADOR_COMERCIAL`: CPF com máscara, documento duplicado, busca sem acentos, inativação, filtro `situacao` e reativação. |
-| `10-clientes-operador-financeiro.http` | RF-BE-003 como `OPERADOR_FINANCEIRO`: tudo responde `403`, mesmo com corpo inválido. |
+| `10-clientes-operador-financeiro.http` | RF-BE-003 e RF-BE-008 como `OPERADOR_FINANCEIRO`: consulta (`GET`) permitida; escrita responde `403`, mesmo com corpo inválido. |
 | `11-fornecedores-admin.http` | RF-BE-004 como `ADMIN`: mesmo CNPJ como cliente e como fornecedor, documento duplicado, busca sem acentos, exclusão e `SUPPLIER_NOT_FOUND`. |
 | `12-fornecedores-operador-comercial.http` | RF-BE-004 como `OPERADOR_COMERCIAL`: tudo responde `403` (matriz invertida em relação a clientes), mesmo com corpo inválido. |
 | `13-fornecedores-operador-financeiro.http` | RF-BE-004 como `OPERADOR_FINANCEIRO`: CNPJ com máscara, CNPJ inválido, busca por documento, edição com `versao`, conflito, inativação e exclusão. |
@@ -21,6 +21,7 @@ Arquivos `.http` para verificar manualmente os critérios de aceite dos requisit
 | `15-catalogo-operador-comercial.http` | RF-BE-005 como `OPERADOR_COMERCIAL`: produto (`UN`) e serviço (`H`), preço negativo ou com vírgula, filtros por tipo e categoria, busca por código, edição com `versao` e conflito. |
 | `16-catalogo-operador-financeiro.http` | RF-BE-005 como `OPERADOR_FINANCEIRO`: itens e categorias respondem `403`, mesmo com corpo inválido. |
 | `17-vendas-operador-comercial.http` | RF-BE-007 como `OPERADOR_COMERCIAL`: rascunho com total calculado e arredondamento, validações e confirmação sem itens, confirmação com parcelas, venda imutável, vínculos de cliente e item, cancelamento e listagem com filtros. |
+| `18-contas-receber-operador-financeiro.http` | RF-BE-008 como `OPERADOR_FINANCEIRO` (e `OPERADOR_COMERCIAL` para clientes e vendas): lançamento manual, situação vencida derivada e resumo; contas geradas pela venda, baixa com movimento de caixa e estorno; edição limitada, cancelamento, vínculo de cliente e acesso por perfil. |
 
 ## Preparação
 

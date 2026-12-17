@@ -1,6 +1,8 @@
-# RF-BE-003 — Clientes, perfil OPERADOR_FINANCEIRO (sem acesso: tudo responde 403 ACCESS_DENIED).
+# RF-BE-003 + RF-BE-008 — Clientes, perfil OPERADOR_FINANCEIRO: somente leitura.
 #
-# O 403 vem antes de qualquer validação: mesmo um corpo inválido não revela mensagens do recurso.
+# O financeiro consulta clientes (GET) para escolher o cliente de uma conta a receber; qualquer escrita
+# responde 403 ACCESS_DENIED. O 403 vem antes de qualquer validação: mesmo um corpo inválido não revela
+# mensagens do recurso.
 
 @baseUrl = http://localhost:8080/api/v1
 
@@ -15,7 +17,7 @@ Content-Type: application/json
   "senha": "{{senha}}"
 }
 
-### 2. Listagem → 403 ACCESS_DENIED
+### 2. Listagem → 200 (leitura permitida ao financeiro)
 GET {{baseUrl}}/clientes
 Authorization: Bearer {{login.response.body.$.accessToken}}
 

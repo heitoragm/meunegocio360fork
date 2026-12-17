@@ -1,13 +1,16 @@
 package br.com.meunegocio360.core.cliente.api;
 
 import br.com.meunegocio360.core.shared.security.RegrasDeAcesso;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.stereotype.Component;
 
 /**
  * Matriz de autorização dos clientes (RNF-BE-47) aplicada por URL: ADMIN e OPERADOR_COMERCIAL em
- * todas as operações; OPERADOR_FINANCEIRO recebe 403 antes de qualquer validação do corpo.
+ * todas as operações; OPERADOR_FINANCEIRO apenas consulta (GET), necessário para escolher o cliente
+ * de uma conta a receber (RF-BE-008). Escrita do financeiro recebe 403 antes de qualquer validação
+ * do corpo.
  */
 @Component
 class AcessoAosClientes implements RegrasDeAcesso {
@@ -17,6 +20,8 @@ class AcessoAosClientes implements RegrasDeAcesso {
       AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry
           regras) {
     regras
+        .requestMatchers(HttpMethod.GET, "/api/v1/clientes", "/api/v1/clientes/**")
+        .hasAnyRole("ADMIN", "OPERADOR_COMERCIAL", "OPERADOR_FINANCEIRO")
         .requestMatchers("/api/v1/clientes", "/api/v1/clientes/**")
         .hasAnyRole("ADMIN", "OPERADOR_COMERCIAL");
   }
